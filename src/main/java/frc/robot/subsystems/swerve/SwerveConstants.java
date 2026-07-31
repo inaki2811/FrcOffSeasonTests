@@ -16,7 +16,7 @@ public class SwerveConstants {
     public static final int FR_TUR = 5; //5 
     /** MODULO FL */
     public static final int FL_PWR = 2;   
-    public static final int FL_TUR = 3;  
+    public static final int FL_TUR = 3;//3  
 
     /** MODULO BR */
     public static final int BR_PWR = 9; //9
@@ -95,7 +95,7 @@ public class SwerveConstants {
     public static final double VEL_KA = 0.28;
 
     /** kP: salida por unidad de error de velocidad (output / rps). */
-    public static final double VEL_KP = 0.45;
+    public static final double VEL_KP = 0.4;
 
     /** kI: salida por unidad de error integrado de velocidad. */
     public static final double VEL_KI = 0;
@@ -131,13 +131,16 @@ public class SwerveConstants {
     // --------------------------------------------------------------------
 
     /** Aceleración máxima hacia adelante (m/s²) usada en el limitador. */
-    public static final double MAX_FORDWARD_ACCEL = 11.9;
+    public static final double MAX_FORDWARD_ACCEL = 9;
 
     /** Aceleración máxima frontal (m/s²) en el modelo de estabilidad. */
-    public static final double MAX_FRONT_ACCEL = 11.9;
+    public static final double MAX_FRONT_ACCEL = 9;
 
     /** Aceleración máxima lateral (m/s²) en el modelo de estabilidad. */
-    public static final double MAX_SIDE_ACCEL = 11.9;
+    public static final double MAX_SIDE_ACCEL = 9;
+
+
+    public static final double MAX_ACCEL = 9;
 
     /**
      * Coeficiente de fricción efectivo rueda-suelo.

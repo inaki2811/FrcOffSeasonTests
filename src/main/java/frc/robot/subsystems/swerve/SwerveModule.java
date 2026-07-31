@@ -44,63 +44,78 @@ public class SwerveModule {
         io.stop();
     }
 
-    public void setDesiredState(SwerveModuleState desiredState) {
-
+public void setDesiredState(SwerveModuleState desiredState) {
         Rotation2d encoderRotation = Rotation2d.fromRadians(io.getTurningEncoderRadians());
 
         double desiredFinalVel = desiredState.speedMetersPerSecond;
-
         double currentVel = Math.abs(io.getDriveVelocityMetersPerSecond());
-
-        double wantedAcc = (desiredFinalVel - currentVel)  / CONTROL_PERIOD_SEC;
-
         double wantedDirection = desiredState.angle.getRadians();
 
-        double wantedFrontAcc = wantedAcc * Math.cos(wantedDirection);
+        double wantedAcc = (desiredFinalVel - currentVel) / CONTROL_PERIOD_SEC;
 
-        double wantedSideAcc = wantedAcc * -Math.sin(wantedDirection);
-        
-        double limitedFrontAcc = clamp(wantedFrontAcc, -SwerveConstants.MAX_FRONT_ACCEL, SwerveConstants.MAX_FRONT_ACCEL);
-
-        double limitedSideAcc = clamp(wantedSideAcc, -SwerveConstants.MAX_SIDE_ACCEL, SwerveConstants.MAX_SIDE_ACCEL);
-
-        double limitedAccMagnitude = Math.hypot(limitedFrontAcc, limitedSideAcc);
-
-        double limitedAcc = Math.copySign(limitedAccMagnitude, wantedAcc);
-
-        double limitedDirection = Math.atan2(-limitedSideAcc, limitedFrontAcc);
+        // Utilizamos el método de límites separado, al estilo Andre
+        double[] accLimits = accLimits(wantedAcc, wantedDirection);
+        double limitedAcc = accLimits[0];
+        double limitedDirection = accLimits[1];
 
         double nextWantedVel = currentVel + (limitedAcc * CONTROL_PERIOD_SEC);
 
-
-        SwerveModuleState limitedState = new SwerveModuleState(nextWantedVel, Rotation2d.fromRadians(limitedDirection));
-
-        limitedState.optimize(encoderRotation);
+        SwerveModuleState optimizedState = new SwerveModuleState(nextWantedVel, Rotation2d.fromRadians(limitedDirection));
+        optimizedState.optimize(encoderRotation);
 
         if (Math.abs(desiredState.speedMetersPerSecond) < 0.001 ) {
-            io.stop();
+            controller.setVelocity(0.0); 
         } else {
-
-            double cosineScalar = limitedState.angle.minus(encoderRotation).getCos();
-            
-            controller.setVelocity(limitedState.speedMetersPerSecond * cosineScalar);
-            controller.setAngle(limitedState.angle.getRadians());
+            double cosineScalar = optimizedState.angle.minus(encoderRotation).getCos();
+            controller.setVelocity(optimizedState.speedMetersPerSecond * cosineScalar);
         }
         
+        controller.setAngle(optimizedState.angle.getRadians());
 
         int moduleId = io.getDriveMotor().getDeviceId();
         lastDebugTime = SwerveDebugUtil.publishModuleDebug(
                 moduleId, 
                 desiredState.speedMetersPerSecond, 
-                io.getDriveVelocityMetersPerSecond(), 
+                currentVel, 
                 nextWantedVel, 
                 wantedAcc, limitedAcc, 
                 wantedDirection, limitedDirection, 
                 lastDebugTime, DEBUG_UPDATE_INTERVAL_SEC
         );
+    }
 
+    /**
+     * Lógica original de Andre para limitar aceleración por ejes.
+     */
+    private double[] accLimits(double wantedAcc, double wantedDirection) {
+        double wantedAccMagnitude = Math.abs(wantedAcc);
 
-    
+        // Aceleración máxima hacia adelante: se reduce cuando te acercas a la velocidad máxima.
+        double maxForwardAccel = SwerveConstants.MAX_FRONT_ACCEL * (1.0 - (Math.abs(io.getDriveVelocityMetersPerSecond()) / SwerveConstants.MAX_SPEED_MPS));
+
+        double forwardAccel = Math.min(wantedAccMagnitude, maxForwardAccel);
+        double skidAccel = Math.min(wantedAccMagnitude, SwerveConstants.MAX_SKID_ACCEL);
+
+        // Usa el límite más restrictivo.
+        double minAccel = Math.min(skidAccel, forwardAccel);
+
+        double wantedSideAcc = minAccel * -Math.sin(wantedDirection);
+        double wantedFrontAcc = minAccel * Math.cos(wantedDirection);
+
+        double limitedFrontAcc = clamp(wantedFrontAcc, -SwerveConstants.MAX_FRONT_ACCEL, SwerveConstants.MAX_FRONT_ACCEL);
+        double limitedSideAcc = clamp(wantedSideAcc, -SwerveConstants.MAX_SIDE_ACCEL, SwerveConstants.MAX_SIDE_ACCEL);
+
+        double limitedAcc = Math.hypot(limitedFrontAcc, limitedSideAcc);
+
+        final double limitedDirection;
+        if (Math.abs(limitedSideAcc) < SwerveConstants.MAX_SIDE_ACCEL && 
+            Math.abs(limitedFrontAcc) < SwerveConstants.MAX_FRONT_ACCEL) {
+            limitedDirection = wantedDirection;
+        } else {
+            limitedDirection = Math.atan2(-limitedSideAcc, limitedFrontAcc);
+        }
+
+        return new double[] { Math.copySign(limitedAcc, wantedAcc), limitedDirection };
     }
 
     private static double clamp(double value, double min, double max) {

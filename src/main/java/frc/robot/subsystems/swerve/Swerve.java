@@ -4,6 +4,9 @@
 
 package frc.robot.subsystems.swerve;
 
+import com.studica.frc.AHRS;
+import com.studica.frc.AHRS.NavXComType;
+
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
@@ -14,6 +17,7 @@ import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
 import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StructArrayPublisher;
+import edu.wpi.first.wpilibj.BuiltInAccelerometer;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
@@ -24,7 +28,6 @@ public class Swerve extends SubsystemBase {
      
     private final SwerveModule frontLeftModule =
       new SwerveModule(SwerveConstants.FL_PWR, SwerveConstants.FL_TUR);
-
     
     private final SwerveModule frontRightModule =
       new SwerveModule(SwerveConstants.FR_PWR, SwerveConstants.FR_TUR);
@@ -43,6 +46,9 @@ public class Swerve extends SubsystemBase {
       new Translation2d(-SwerveConstants.WHEELS_BASE_METERS / 2.0, -SwerveConstants.WHEELS_WIDTH_METERS / 2.0)
       );
 
+
+    private final AHRS gyro = new AHRS(NavXComType.kMXP_SPI);
+
     private final StructArrayPublisher<SwerveModuleState> swervePublisher =
             NetworkTableInstance.getDefault()
                     .getStructArrayTopic("Detected module states", SwerveModuleState.struct)
@@ -54,6 +60,9 @@ public class Swerve extends SubsystemBase {
                     .publish();
 
     private Pose2d robotPose = new Pose2d();
+
+    private final BuiltInAccelerometer accelerometer = new BuiltInAccelerometer(); 
+    
 
   
   public Swerve() {
@@ -94,13 +103,31 @@ public class Swerve extends SubsystemBase {
 
   }
 
-  public double getHeading(){
-    return robotPose.getRotation().getDegrees();
+  public Rotation2d getRotation2d(){
+    return Rotation2d.fromDegrees(getYaw());
   }
 
-  public Rotation2d getRotation2d(){
-    return robotPose.getRotation();
+  public double getAccelX() {
+        
+    return accelerometer.getX() * 9.80665;
+
   }
+
+  public double getAccelY() {
+      return accelerometer.getY() * 9.80665;
+  }
+
+  public double getAccelZ() {
+    return accelerometer.getZ() * 9.80665;
+  }
+
+  public double getLinearAcceleration() {
+      double ax = getAccelX();
+      double ay = getAccelY();
+      double az = getAccelZ();
+      return Math.sqrt(ax * ax + ay * ay + az * az);
+  }
+
 
 
   public double getAverageWheelSpeed() {
@@ -112,9 +139,62 @@ public class Swerve extends SubsystemBase {
     return sum / states.length;
   }
 
-  public ChassisSpeeds getChassisSpeeds(){
+  public ChassisSpeeds getChassisSpeed(){
     return kinematics.toChassisSpeeds(getSwerveModuleStates());
   }
+  
+  public double getChassisSpeedX() {
+    return kinematics.toChassisSpeeds(getSwerveModuleStates()).vxMetersPerSecond;
+  }
+
+  public double getChassisSpeedY() {
+    return kinematics.toChassisSpeeds(getSwerveModuleStates()).vyMetersPerSecond;
+  }
+
+  public double getChassisSpeedRotation() {
+    return kinematics.toChassisSpeeds(getSwerveModuleStates()).omegaRadiansPerSecond;
+  }
+
+    public double getChassisSpeedMagnitude() {
+      ChassisSpeeds speeds = kinematics.toChassisSpeeds(getSwerveModuleStates());
+
+       return Math.hypot(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond);
+  }
+
+
+  public void resetGyro(){
+    gyro.reset(); 
+  }
+  
+  public double getYaw(){
+    return -gyro.getAngle();
+  }
+
+  public double getPitch(){
+    return gyro.getPitch();
+  }
+
+  public double getRoll(){
+    return gyro.getRoll();
+  }
+
+  public double getGyroRate(){
+    return gyro.getRate();
+  }
+
+  public double getPitchRate(){
+    return gyro.getRawGyroY();
+  }
+
+  public double getRollRate(){
+    return gyro.getRawGyroX();
+  }
+
+
+
+
+
+
 
 
 
@@ -123,6 +203,11 @@ public class Swerve extends SubsystemBase {
     frontRightModule.stop();
     backLeftModule.stop();
     backRightModule.stop();
+  }
+
+  public void driveFieldRelative(double xSpeed, double ySpeed, double rotSpeed){
+    ChassisSpeeds speeds = ChassisSpeeds.fromFieldRelativeSpeeds(xSpeed, ySpeed, rotSpeed, getRotation2d());
+    drive(speeds);
   }
 
   public void drive(ChassisSpeeds speeds){

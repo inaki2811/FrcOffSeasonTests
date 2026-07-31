@@ -73,6 +73,10 @@ public class SwerveIO {
         driveMotor.stopMotor();
         turningMotor.stopMotor();
     }
+
+    public void stopDrive(){
+        driveMotor.stopMotor();
+    }
     
     // --- Getters de Encoders para Odometría ---
 

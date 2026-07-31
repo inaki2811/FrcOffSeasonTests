@@ -25,14 +25,17 @@ public class SwerveDriveJoystick extends Command {
 
   private final Supplier<Double> zInput;
 
+  private final Supplier<Boolean> resetYaw;
+
 
   /** Creates a new SwerveDriveJoystick. */
-  public SwerveDriveJoystick(Swerve swerve, Supplier<Double> xInput, Supplier<Double> yInput, Supplier<Double> zInput) {
+  public SwerveDriveJoystick(Swerve swerve, Supplier<Double> xInput, Supplier<Double> yInput, Supplier<Double> zInput, Supplier<Boolean> resetYaw) {
     
     this.swerve = swerve;
     this.xInput = xInput;
     this.yInput = yInput;
     this.zInput = zInput;
+    this.resetYaw = resetYaw;
     
     addRequirements(swerve);
   }
@@ -49,7 +52,9 @@ public class SwerveDriveJoystick extends Command {
 
     swerve.drive(chassisSpeeds);
 
-
+    if (resetYaw.get()) {
+      swerve.resetGyro();
+    } 
   }
 
   // Called once the command ends or is interrupted.
