@@ -40,7 +40,7 @@ public class RobotContainer {
             () -> driverController.getYButtonPressed()
             )
         );
-/* 
+
         climber.setDefaultCommand(new ClimberJoystick(
             climber,
             climber.getIo(),
@@ -53,7 +53,7 @@ public class RobotContainer {
 
         new JoystickButton(driverController, XboxController.Button.kB.value)
             .onTrue(new ClimberPosition(28, climber.getController(), climber.getIo(), climber));
-            */
+            
 
     }
 
